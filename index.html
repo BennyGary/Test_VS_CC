@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💎 实时工资计算器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --gold-1: #FFD700;
+    --gold-2: #FFA500;
+    --gold-3: #FFEC8B;
+    --gold-4: #DAA520;
+    --gold-5: #B8860B;
+    --bg: #0a0a0a;
+    --panel-bg: #111111;
+  }
+
+  body {
+    background: var(--bg);
+    color: #fff;
+    font-family: 'Orbitron', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Background particles canvas */
+  #particlesCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Coin rain canvas */
+  #coinCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Main container */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 40px;
+    width: 100%;
+    max-width: 800px;
+    padding: 20px;
+  }
+
+  /* ---- Input Panel ---- */
+  .input-panel {
+    background: var(--panel-bg);
+    border: 2px solid var(--gold-4);
+    border-radius: 20px;
+    padding: 30px 40px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    align-items: flex-end;
+    box-shadow:
+      0 0 20px rgba(218, 165, 32, 0.3),
+      0 0 60px rgba(218, 165, 32, 0.1),
+      inset 0 0 30px rgba(218, 165, 32, 0.05);
+    animation: panelGlow 3s ease-in-out infinite;
+    transition: all 0.3s;
+  }
+
+  @keyframes panelGlow {
+    0%, 100% { box-shadow: 0 0 20px rgba(218, 165, 32, 0.3), 0 0 60px rgba(218, 165, 32, 0.1), inset 0 0 30px rgba(218, 165, 32, 0.05); }
+    50% { box-shadow: 0 0 30px rgba(255, 215, 0, 0.5), 0 0 80px rgba(255, 215, 0, 0.2), inset 0 0 40px rgba(255, 215, 0, 0.1); }
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .input-group label {
+    font-size: 12px;
+    color: var(--gold-3);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+  }
+
+  .input-group input {
+    background: #1a1a1a;
+    border: 1px solid var(--gold-5);
+    border-radius: 10px;
+    padding: 10px 16px;
+    color: var(--gold-1);
+    font-family: 'Orbitron', 'Microsoft YaHei', sans-serif;
+    font-size: 16px;
+    width: 140px;
+    outline: none;
+    transition: all 0.3s;
+    text-align: center;
+  }
+
+  .input-group input:focus {
+    border-color: var(--gold-1);
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.4), inset 0 0 10px rgba(255, 215, 0, 0.1);
+  }
+
+  .start-btn {
+    background: linear-gradient(135deg, var(--gold-4), var(--gold-1), var(--gold-4));
+    border: none;
+    border-radius: 12px;
+    padding: 12px 36px;
+    color: #1a1a1a;
+    font-family: 'Orbitron', 'Microsoft YaHei', sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.3s;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .start-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 40px rgba(255, 215, 0, 0.7);
+  }
+
+  .start-btn:active {
+    transform: scale(0.98);
+  }
+
+  .start-btn::after {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: linear-gradient(45deg, transparent, rgba(255,255,255,0.4), transparent);
+    transform: rotate(45deg);
+    animation: btnShine 2s ease-in-out infinite;
+  }
+
+  @keyframes btnShine {
+    0% { left: -50%; }
+    100% { left: 150%; }
+  }
+
+  .start-btn.running {
+    background: linear-gradient(135deg, #555, #333, #555);
+    box-shadow: 0 0 10px rgba(100, 100, 100, 0.3);
+  }
+
+  /* ---- Main Display ---- */
+  .display-area {
+    text-align: center;
+    position: relative;
+  }
+
+  .earned-label {
+    font-size: 18px;
+    color: var(--gold-3);
+    letter-spacing: 4px;
+    margin-bottom: 10px;
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+    animation: labelPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes labelPulse {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+  }
+
+  .earned-amount {
+    font-size: 100px;
+    font-weight: 900;
+    background: linear-gradient(180deg,
+      #FFF8DC 0%,
+      #FFD700 20%,
+      #FFA500 50%,
+      #FF8C00 70%,
+      #DAA520 100%
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.8))
+            drop-shadow(0 0 40px rgba(255, 165, 0, 0.6))
+            drop-shadow(0 0 80px rgba(255, 215, 0, 0.4))
+            drop-shadow(0 4px 8px rgba(0, 0, 0, 0.8));
+    animation: amountGlow 2s ease-in-out infinite;
+    line-height: 1.2;
+    transition: transform 0.1s;
+  }
+
+  @keyframes amountGlow {
+    0%, 100% {
+      filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.8))
+              drop-shadow(0 0 40px rgba(255, 165, 0, 0.6))
+              drop-shadow(0 0 80px rgba(255, 215, 0, 0.4));
+    }
+    50% {
+      filter: drop-shadow(0 0 30px rgba(255, 215, 0, 1))
+              drop-shadow(0 0 60px rgba(255, 165, 0, 0.9))
+              drop-shadow(0 0 100px rgba(255, 215, 0, 0.6));
+    }
+  }
+
+  .currency {
+    font-size: 30px;
+    color: var(--gold-1);
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+    vertical-align: top;
+    margin-right: 5px;
+  }
+
+  /* ---- Status Bar ---- */
+  .status-bar {
+    display: flex;
+    gap: 40px;
+    background: var(--panel-bg);
+    border: 1px solid var(--gold-5);
+    border-radius: 16px;
+    padding: 20px 40px;
+    box-shadow: 0 0 15px rgba(218, 165, 32, 0.2);
+  }
+
+  .status-item {
+    text-align: center;
+  }
+
+  .status-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--gold-1);
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+  }
+
+  .status-label {
+    font-size: 11px;
+    color: var(--gold-4);
+    letter-spacing: 2px;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  /* ---- Flash overlay on milestone ---- */
+  .flash {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: radial-gradient(circle, rgba(255,215,0,0.15) 0%, transparent 70%);
+    animation: flashPop 0.8s ease-out forwards;
+    opacity: 0;
+  }
+
+  @keyframes flashPop {
+    0% { opacity: 1; transform: scale(0.8); }
+    100% { opacity: 0; transform: scale(1.5); }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .earned-amount { font-size: 60px; }
+    .input-panel { padding: 20px; gap: 12px; }
+    .input-group input { width: 100px; font-size: 14px; }
+    .status-bar { gap: 20px; padding: 15px 20px; }
+    .status-value { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="particlesCanvas"></canvas>
+<canvas id="coinCanvas"></canvas>
+
+<div class="app" id="app">
+  <!-- Input Panel -->
+  <div class="input-panel" id="inputPanel">
+    <div class="input-group">
+      <label>💰 月薪 (元)</label>
+      <input type="number" id="salary" value="30000" min="0" step="100">
+    </div>
+    <div class="input-group">
+      <label>⏰ 上班时间</label>
+      <input type="time" id="startTime" value="09:00">
+    </div>
+    <div class="input-group">
+      <label>🏠 下班时间</label>
+      <input type="time" id="endTime" value="18:00">
+    </div>
+    <div class="input-group">
+      <label>📅 月工作天数</label>
+      <input type="number" id="workDays" value="22" min="1" max="31">
+    </div>
+    <button class="start-btn" id="startBtn" onclick="toggleRunning()">开 始</button>
+  </div>
+
+  <!-- Main Display -->
+  <div class="display-area">
+    <div class="earned-label">💰 今日已赚 💰</div>
+    <div class="earned-amount" id="earnedAmount">
+      <span class="currency">¥</span><span id="amountNumber">0.00</span>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-value" id="ratePerSec">--</div>
+      <div class="status-label">每秒收入</div>
+    </div>
+    <div class="status-item">
+      <div class="status-value" id="workedTime">--</div>
+      <div class="status-label">已工作时长</div>
+    </div>
+    <div class="status-item">
+      <div class="status-value" id="dailyTotal">--</div>
+      <div class="status-label">今日总工资</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let running = false;
+let salary = 30000;
+let startHour = 9, startMin = 0;
+let endHour = 18, endMin = 0;
+let workDays = 22;
+let ratePerSecond = 0;
+let dailyEarning = 0;
+let lastMilestone = -1;
+let animFrameId = null;
+
+// ── DOM refs ──
+const salaryInput = document.getElementById('salary');
+const startTimeInput = document.getElementById('startTime');
+const endTimeInput = document.getElementById('endTime');
+const workDaysInput = document.getElementById('workDays');
+const startBtn = document.getElementById('startBtn');
+const amountNumber = document.getElementById('amountNumber');
+const ratePerSecEl = document.getElementById('ratePerSec');
+const workedTimeEl = document.getElementById('workedTime');
+const dailyTotalEl = document.getElementById('dailyTotal');
+const particlesCanvas = document.getElementById('particlesCanvas');
+const particlesCtx = particlesCanvas.getContext('2d');
+const coinCanvas = document.getElementById('coinCanvas');
+const coinCtx = coinCanvas.getContext('2d');
+
+// ── Resize canvases ──
+function resizeCanvases() {
+  particlesCanvas.width = window.innerWidth;
+  particlesCanvas.height = window.innerHeight;
+  coinCanvas.width = window.innerWidth;
+  coinCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases();
+
+// ── Background Particles ──
+const bgParticles = [];
+const BG_PARTICLE_COUNT = 60;
+
+function createBgParticle() {
+  return {
+    x: Math.random() * particlesCanvas.width,
+    y: Math.random() * particlesCanvas.height,
+    size: Math.random() * 2.5 + 0.5,
+    speed: Math.random() * 0.4 + 0.1,
+    opacity: Math.random() * 0.5 + 0.2,
+    twinkle: Math.random() * Math.PI * 2,
+    twinkleSpeed: Math.random() * 0.03 + 0.01,
+  };
+}
+
+for (let i = 0; i < BG_PARTICLE_COUNT; i++) {
+  bgParticles.push(createBgParticle());
+}
+
+function drawBgParticles() {
+  particlesCtx.clearRect(0, 0, particlesCanvas.width, particlesCanvas.height);
+  for (const p of bgParticles) {
+    p.y -= p.speed;
+    p.twinkle += p.twinkleSpeed;
+    if (p.y < -10) { p.y = particlesCanvas.height + 10; p.x = Math.random() * particlesCanvas.width; }
+    const alpha = p.opacity + Math.sin(p.twinkle) * 0.2;
+    particlesCtx.beginPath();
+    particlesCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    particlesCtx.fillStyle = `rgba(255, 215, 0, ${Math.max(0, alpha)})`;
+    particlesCtx.fill();
+
+    // Glow
+    particlesCtx.beginPath();
+    particlesCtx.arc(p.x, p.y, p.size * 2.5, 0, Math.PI * 2);
+    particlesCtx.fillStyle = `rgba(255, 215, 0, ${Math.max(0, alpha * 0.2)})`;
+    particlesCtx.fill();
+  }
+}
+
+// ── Coin Rain ──
+const coins = [];
+const COINS_PER_TRIGGER = 25;
+
+function spawnCoin(x) {
+  return {
+    x: x ?? Math.random() * coinCanvas.width,
+    y: -30 - Math.random() * 200,
+    radius: Math.random() * 10 + 10,
+    vy: Math.random() * 3 + 2,
+    vx: (Math.random() - 0.5) * 3,
+    rotation: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.15,
+    opacity: 1,
+    wobble: Math.random() * Math.PI * 2,
+    wobbleSpeed: Math.random() * 0.08 + 0.04,
+  };
+}
+
+function triggerCoinRain() {
+  for (let i = 0; i < COINS_PER_TRIGGER; i++) {
+    const x = Math.random() * coinCanvas.width;
+    coins.push(spawnCoin(x));
+  }
+  // Flash effect
+  const flash = document.createElement('div');
+  flash.className = 'flash';
+  document.body.appendChild(flash);
+  flash.addEventListener('animationend', () => flash.remove());
+}
+
+function drawCoin(ctx, coin) {
+  ctx.save();
+  ctx.translate(coin.x, coin.y);
+  ctx.rotate(coin.rotation);
+
+  // Outer ring
+  const grad = ctx.createRadialGradient(0, 0, coin.radius * 0.6, 0, 0, coin.radius);
+  grad.addColorStop(0, '#FFEC8B');
+  grad.addColorStop(0.5, '#FFD700');
+  grad.addColorStop(1, '#B8860B');
+
+  // Shadow
+  ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
+  ctx.shadowBlur = 10;
+
+  // Coin body
+  ctx.beginPath();
+  ctx.arc(0, 0, coin.radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Inner ring
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(0, 0, coin.radius * 0.75, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(184, 134, 11, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // ¥ symbol
+  ctx.fillStyle = '#8B6914';
+  ctx.font = `bold ${coin.radius * 0.9}px "Microsoft YaHei", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('¥', 0, 1);
+
+  ctx.restore();
+}
+
+function updateCoins() {
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    c.y += c.vy;
+    c.vy += 0.08; // gravity
+    c.x += c.vx + Math.sin(c.wobble) * 0.5;
+    c.wobble += c.wobbleSpeed;
+    c.rotation += c.rotSpeed;
+    if (c.y > coinCanvas.height + 50) {
+      coins.splice(i, 1);
+    } else if (c.y > coinCanvas.height * 0.7) {
+      c.opacity = Math.max(0, c.opacity - 0.02);
+    }
+  }
+}
+
+function drawCoins() {
+  coinCtx.clearRect(0, 0, coinCanvas.width, coinCanvas.height);
+  for (const c of coins) {
+    coinCtx.globalAlpha = c.opacity;
+    drawCoin(coinCtx, c);
+  }
+  coinCtx.globalAlpha = 1;
+}
+
+// ── Calculation ──
+function recalc() {
+  const workHours = (endHour + endMin / 60) - (startHour + startMin / 60);
+  if (workHours <= 0) {
+    ratePerSecond = 0;
+    dailyEarning = 0;
+  } else {
+    dailyEarning = salary / workDays;
+    ratePerSecond = dailyEarning / (workHours * 3600);
+  }
+  ratePerSecEl.textContent = ratePerSecond > 0 ? `¥${ratePerSecond.toFixed(4)}` : '--';
+  dailyTotalEl.textContent = dailyEarning > 0 ? `¥${dailyEarning.toFixed(2)}` : '--';
+}
+
+function getEarnedToday() {
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(startHour, startMin, 0, 0);
+  const end = new Date(now);
+  end.setHours(endHour, endMin, 0, 0);
+
+  if (now < start) return 0;
+  if (now > end) return dailyEarning;
+  const workedSeconds = (now - start) / 1000;
+  return workedSeconds * ratePerSecond;
+}
+
+function fmtHMS(totalSeconds) {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = Math.floor(totalSeconds % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+// ── Main Loop ──
+function loop() {
+  drawBgParticles();
+  updateCoins();
+  drawCoins();
+
+  if (running) {
+    const earned = getEarnedToday();
+    const displayed = Math.min(earned, dailyEarning);
+
+    // Format to 2 decimal places
+    const formatted = displayed.toFixed(2);
+    amountNumber.textContent = formatted;
+
+    // Check milestone (multiple of 10)
+    const currentMilestone = Math.floor(displayed / 10);
+    if (currentMilestone > lastMilestone && displayed >= 10) {
+      for (let m = lastMilestone + 1; m <= currentMilestone; m++) {
+        triggerCoinRain();
+      }
+      lastMilestone = currentMilestone;
+
+      // Pop effect on number
+      amountNumber.style.transform = 'scale(1.08)';
+      setTimeout(() => { amountNumber.style.transform = 'scale(1)'; }, 150);
+    }
+
+    // Update worked time
+    const now = new Date();
+    const start = new Date(now);
+    start.setHours(startHour, startMin, 0, 0);
+    const end = new Date(now);
+    end.setHours(endHour, endMin, 0, 0);
+    if (now >= start && now <= end) {
+      workedTimeEl.textContent = fmtHMS((now - start) / 1000);
+    } else if (now > end) {
+      const workSeconds = (end - start) / 1000;
+      workedTimeEl.textContent = fmtHMS(workSeconds) + ' (已下班)';
+    } else {
+      workedTimeEl.textContent = '00:00:00 (未上班)';
+    }
+  }
+
+  animFrameId = requestAnimationFrame(loop);
+}
+
+// ── Toggle ──
+function toggleRunning() {
+  if (running) {
+    stopRunning();
+  } else {
+    startRunning();
+  }
+}
+
+function startRunning() {
+  salary = parseFloat(salaryInput.value) || 0;
+  const [sh, sm] = startTimeInput.value.split(':').map(Number);
+  const [eh, em] = endTimeInput.value.split(':').map(Number);
+  startHour = sh; startMin = sm;
+  endHour = eh; endMin = em;
+  workDays = parseInt(workDaysInput.value) || 22;
+
+  recalc();
+
+  if (ratePerSecond <= 0) {
+    alert('请检查输入：工作时间为正、月薪大于0、工作天数大于0');
+    return;
+  }
+
+  running = true;
+  lastMilestone = Math.floor(getEarnedToday() / 10);
+  startBtn.textContent = '停 止';
+  startBtn.classList.add('running');
+
+  // Disable inputs
+  salaryInput.disabled = true;
+  startTimeInput.disabled = true;
+  endTimeInput.disabled = true;
+  workDaysInput.disabled = true;
+
+  // Add stopped class to input panel
+  document.getElementById('inputPanel').style.opacity = '0.8';
+}
+
+function stopRunning() {
+  running = false;
+  startBtn.textContent = '开 始';
+  startBtn.classList.remove('running');
+
+  salaryInput.disabled = false;
+  startTimeInput.disabled = false;
+  endTimeInput.disabled = false;
+  workDaysInput.disabled = false;
+  document.getElementById('inputPanel').style.opacity = '1';
+
+  ratePerSecEl.textContent = '--';
+  workedTimeEl.textContent = '--';
+  dailyTotalEl.textContent = '--';
+  amountNumber.textContent = '0.00';
+  lastMilestone = -1;
+}
+
+// ── Keyboard shortcut: Space to toggle ──
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+    e.preventDefault();
+    toggleRunning();
+  }
+});
+
+// ── Initialize ──
+recalc();
+loop();
+</script>
+</body>
+</html>
